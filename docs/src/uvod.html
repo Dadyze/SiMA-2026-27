@@ -1,21 +1,21 @@
 <!doctype html>
 <html lang="bs"><head><meta charset="utf-8">
-<title>SiMA – Bilješke s vježbi – Vježbe 1 do 3</title>
+<title>SiMA – Bilješke s vježbi – Vježbe 1 do 5</title>
 <link rel="stylesheet" href="style.css"></head><body>
 
 <header class="top"><img src="logo.png" alt="Univerzitet u Zenici, Politehnički fakultet"><div class="uni"><b>Univerzitet u Zenici</b><span>Politehnički fakultet · Odsjek za softversko inženjerstvo</span></div></header>
 
-<div class="kicker">Bilješke s vježbi · Vježbe 1 do 3 (prezentacije V6, V7 i V8)</div>
+<div class="kicker">Bilješke s vježbi · Vježbe 1 do 5 (prezentacije V6, V7, V8, V10 i V11)</div>
 <h1>Sistemska i mrežna administracija na Linuxu</h1>
-<p class="lead">Konfigurisanje mreže i mrežnog okruženja, održavanje mreže i računara te održavanje klijentskog operativnog sistema. Svaki primjer s vježbi je skripta u repozitoriju koja se pokreće jednom naredbom <code>make</code>, a ovaj dokument za svaki primjer objašnjava šta se rješava, kako je napravljeno i zašto baš tako.</p>
+<p class="lead">Konfigurisanje mreže i mrežnog okruženja, održavanje mreže i računara, održavanje klijentskog operativnog sistema, oporavak podataka, udaljeni pristup i firewall te serverski operativni sistem i Active Directory. Svaki primjer s vježbi je skripta u repozitoriju koja se pokreće jednom naredbom <code>make</code>, a ovaj dokument za svaki primjer objašnjava šta se rješava, kako je napravljeno i zašto baš tako.</p>
 
 <table class="meta">
 <tr><td>Predmet</td><td>Sistemska i mrežna administracija</td></tr>
 <tr><td>Studij</td><td>I ciklus studija, 3. godina, V semestar, akademska godina 2026/27</td></tr>
 <tr><td>Oblik nastave</td><td>Vježbe, grupa A</td></tr>
 <tr><td>Asistent</td><td>ass. Mr. Adin Jahić</td></tr>
-<tr><td>Prezentacije</td><td>Vježbe br. 6, 7 i 8 (<code>docs/V6_SiMA.pdf</code>, <code>V7_SiMA.pdf</code>, <code>V8_SiMA.pdf</code>)</td></tr>
-<tr><td>Kod</td><td>github.com/Dadyze/SiMA-2026-27 (mape <code>v1</code>, <code>v2</code> i <code>v3</code>)</td></tr>
+<tr><td>Prezentacije</td><td>Vježbe br. 6, 7, 8, 10 i 11 (<code>docs/V6_SiMA.pdf</code> ... <code>V11_SiMA.pdf</code>)</td></tr>
+<tr><td>Kod</td><td>github.com/Dadyze/SiMA-2026-27 (mape <code>v1</code> do <code>v5</code>)</td></tr>
 </table>
 
 <section>
@@ -29,7 +29,9 @@
 <li>objasniti hijerarhijsku LAN mrežu, bekap internet link i failover,</li>
 <li>sistematično dijagnosticirati kvar u mreži naredbama <code>ping</code>, <code>ip</code>, <code>traceroute</code> i <code>ss</code>,</li>
 <li>izračunati pouzdanost složenog sistema i napraviti, pokvariti i obnoviti softverski RAID 1,</li>
-<li>održavati štampače, particije, ažuriranja, zaštitu od malwarea, disk, tačke vraćanja i procese klijentskog računara.</li>
+<li>održavati štampače, particije, ažuriranja, zaštitu od malwarea, disk, tačke vraćanja i procese klijentskog računara,</li>
+<li>vratiti obrisane i formatirane podatke, omogućiti siguran udaljeni pristup kroz NAT i konfigurisati lični firewall,</li>
+<li>obrazložiti izbor serverskog OS-a, pripremiti automatsku instalaciju i postaviti kontroler domene s DNS i DHCP rolom.</li>
 </ul>
 
 <h3>Kako čitati opis primjera</h3>
@@ -48,7 +50,7 @@
 ./00-setup.sh          # instalira alate i provjerava mogućnosti jezgre (VLAN, md RAID, btrfs)
 make check             # da li su alati prisutni
 make help              # svi ciljevi po vježbama
-make v1-p1             # prvi primjer; zatim v1-p1-lab, v1-p2 ... v3-p5
+make v1-p1             # prvi primjer; zatim v1-p1-lab, v1-p2 ... v5-p4-lab
 make v1-p1-desc        # kratak opis primjera u terminalu (isti tekst je u v1/p1/OPIS.md)</pre></div>
 <div class="note"><span class="lbl">Pravilo: osnovni cilj samo čita</span>Osnovni cilj svakog primjera (npr. <code>make v1-p3</code>) ne mijenja sistem: pregled stanja računara, shema laba ili ispis naredbi. Ciljevi s sufiksom <code>-lab</code> grade izolirani lab (traže <code>sudo</code>), a <code>-apply</code> i <code>-up</code> mijenjaju računar (paketi, postavke, VM). Za svaki postoji <code>-clean</code>. <code>PAUZA=1</code> zaustavlja vježbu nakon svakog koraka.</div>
 </section>
@@ -87,5 +89,11 @@ make v1-p1-desc        # kratak opis primjera u terminalu (isti tekst je u v1/p1
 <tr><td>Storage Sense, defragmentacija</td><td><code>systemd-tmpfiles</code>, <code>e4defrag</code>, <code>fstrim</code></td><td>v3-p3</td></tr>
 <tr><td>Restore Point</td><td>btrfs snapshot, systemd timer</td><td>v3-p4</td></tr>
 <tr><td>Task Manager, Startup</td><td><code>ps</code>, <code>top</code>, <code>vmstat</code>, <code>kill</code>, <code>systemctl enable/disable</code></td><td>v3-p5</td></tr>
+<tr><td>GetDataBack, Recuva, Stellar</td><td><code>ntfsundelete</code>, <code>photorec</code>, <code>dd</code></td><td>v4-p1</td></tr>
+<tr><td>Remote Desktop, port forwarding 3389</td><td><code>ssh</code>/<code>sshd</code>, <code>nft ... dnat</code></td><td>v4-p2</td></tr>
+<tr><td>Windows Defender Firewall, hosts, Wireshark</td><td><code>nft</code>, <code>/etc/hosts</code>, DNS rutera, <code>tcpdump</code></td><td>v4-p3</td></tr>
+<tr><td>Windows Setup, autounattend.xml</td><td>Ubuntu Server, <code>autoinstall.yaml</code></td><td>v5-p2</td></tr>
+<tr><td>Server Manager, Event Viewer</td><td><code>systemctl</code>, <code>journalctl</code>, <code>ss</code></td><td>v5-p3</td></tr>
+<tr><td>AD DS, DNS Server, DHCP Server, ADUC</td><td>Samba AD DC (<code>samba-tool</code>), <code>dnsmasq</code>, <code>kinit</code></td><td>v5-p4</td></tr>
 </table>
 </section>

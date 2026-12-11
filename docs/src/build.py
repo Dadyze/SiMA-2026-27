@@ -3,7 +3,7 @@
 Upotreba:  python3 docs/src/build.py          (iz korijena repozitorija)
 Izlaz:     docs/SiMA - Vjezbe.pdf
 
-Izvor su dijelovi uvod.html, vjezba1.html, vjezba2.html, vjezba3.html (spajaju se tim redom).
+Izvor su dijelovi uvod.html, vjezba1.html ... vjezba5.html (spajaju se tim redom).
 Isječci koda se ne kopiraju ručno, nego se pri izgradnji uzimaju iz stvarnih datoteka repozitorija, pa dokument
 uvijek prikazuje kod koji se zaista izvršava. Oznaka u HTML-u:
 
@@ -27,7 +27,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent
 OUT = SRC.parent
 REPO = OUT.parent
-DIJELOVI = ["uvod.html", "vjezba1.html", "vjezba2.html", "vjezba3.html"]
+DIJELOVI = ["uvod.html", "vjezba1.html", "vjezba2.html", "vjezba3.html", "vjezba4.html", "vjezba5.html"]
 CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -40,7 +40,7 @@ def jezik(putanja: str) -> str:
     if "upgrades" in putanja:
         return "apt.conf"
     return {".sh": "bash", ".py": "python", ".yaml": "yaml", ".conf": "tmpfiles.d", ".service": "systemd",
-            ".timer": "systemd"}.get(Path(putanja).suffix, "tekst")
+            ".timer": "systemd", ".nft": "nftables"}.get(Path(putanja).suffix, "tekst")
 
 
 def isjecak(m: re.Match) -> str:

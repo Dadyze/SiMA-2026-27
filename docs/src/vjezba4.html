@@ -1,0 +1,132 @@
+<div class="dio">
+<div class="kicker">Vježba 4 · prezentacija V10</div>
+<h1>Oporavak podataka, udaljeni pristup i lični firewall</h1>
+<p class="lead">Vraćanje obrisanih i formatiranih podataka (<code>v4/p1</code>), udaljeni pristup računaru kroz ruter s NAT-om (<code>v4/p2</code>) te lični firewall, blokiranje web stranica i prisluškivanje nekriptovanog saobraćaja (<code>v4/p3</code>). Prezentacija to radi alatima GetDataBack, Recuva i Stellar, Remote Desktopom i Windows Defender Firewallom; ovdje isto na Linuxu.</p>
+</div>
+
+<section>
+<div class="kicker">Vježba 4 · Primjer 1 · v4/p1</div>
+<h2>Softverski alati za oporavak podataka</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v4-p1          # diskovi, datotečni sistemi i alati za oporavak ovog računara (samo čita)
+make v4-p1-lab      # NTFS disk: brisanje, kopija diska, Level 2, brzi format, Level 4 (sudo)
+make v4-p1-clean</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Korisnik je obrisao datoteke bez kante za smeće, a disk je kasnije i brzo formatiran. Treba vratiti podatke i razumjeti zašto se nekad vraćaju s imenima, nekad bez njih, a nekad nikako. GetDataBack to opisuje nivoima: Level 1 samo montira datotečni sistem, Level 2 pametno pretražuje datotečni sistem, Level 4 pretražuje cijeli disk tražeći bilo kakav trag podataka.</p>
+<p><strong>Zahtjevi.</strong></p>
+<ul>
+<li>pravi NTFS (datotečni sistem s vježbi), bez rizika za diskove računara,</li>
+<li>original se ne mijenja: oporavak s kopije, odredište na drugom disku,</li>
+<li>oba principa oporavka: iz metapodataka (imena) i iz sadržaja (potpisi),</li>
+<li>svaki oporavak se dokazuje poređenjem s originalom.</li>
+</ul>
+<p><strong>Arhitektura.</strong> Disk od 128 MB je datoteka s NTFS-om (<code>mkntfs</code>, montiranje preko <code>ntfs-3g</code>). <code>ntfsundelete</code> čita MFT i pronalazi zapise označene kao obrisane (Recuva, Level 2); <code>photorec</code> čita sirove sektore i prepoznaje datoteke po zaglavlju (Level 4, Deep Scan).</p>
+<pre class="topo">USB disk (NTFS, 128 MB)  --dd-->  kopija-diska.img  --ntfsundelete / photorec-->  oporavljeno/  (drugi "disk")
+  Dokumenti/diplomski.txt   ocjene.csv   Slike/ekskurzija.png</pre>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v4/p1/oporavak.sh | korak "3. Kopija diska | kmd sha256sum | Isječak 69 · kopija diska samo za čitanje-->
+<p><code>losetup -r</code> otvara disk samo za čitanje (kao hardverski write-blocker), <code>dd</code> pravi kopiju, a isti <code>sha256sum</code> dokazuje da je kopija identična. Na pravom disku isto: <code>dd if=/dev/sdb of=kopija.img</code>, odnosno <code>ddrescue</code> za disk s lošim sektorima.</p>
+<!--KOD v4/p1/oporavak.sh | korak "5. Level 2 | uporedi ekskurzija.png | Isječak 70 · Level 2: obrisani MFT zapisi-->
+<div class="out"><div class="hd">izlaz make v4-p1-lab: korak 5</div><pre>Inode    Flags  %age     Date    Time       Size  Filename
+66       FN..   100%  2026-12-11 16:16     70893  diplomski.txt
+68       FN..   100%  2026-12-11 16:16     57803  ekskurzija.png</pre></div>
+<p>Kolona <code>%age</code> je dio sadržaja čiji klasteri još nisu prepisani. <code>--percentage 100</code> vraća samo potpuno očuvane datoteke. Oporavljena datoteka je dopunjena do kraja posljednjeg klastera, pa funkcija <code>uporedi</code> poredi prvih N bajtova (<code>cmp -n</code>), gdje je N veličina originala.</p>
+<!--KOD v4/p1/oporavak.sh | korak "8. Level 4 | uporedi "$orig" | Isječak 71 · Level 4: pretraga po potpisima (photorec)-->
+<p>Nakon brzog formatiranja (<code>mkntfs -Q</code>) MFT je nov i prazan, pa <code>ntfsundelete</code> ne nalazi ništa, ali sadržaj je i dalje u sektorima. <code>photorec</code> se pokreće neinteraktivno: cijela slika kao jedna "particija", samo tipovi PNG i tekst. Pronađene datoteke dobijaju ime po sektoru (<code>f0135168.txt</code>), pa se original traži po sadržaju.</p>
+<!--KOD v4/p1/oporavak.sh | napravi_png() { | =} | Isječak 72 · "fotografija" koja zauzima klastere-->
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>Kopija prije oporavka</strong>: svaki alat koji piše na disk s kojeg se oporavlja može prepisati baš ono što se vraća. Zato se radi s kopijom, a odredište je drugi disk (Stellar: "Select Destination").</li>
+<li><strong>Dva alata za dva principa</strong>: metapodaci (brzo, s imenima i mapama) i potpisi (sporo, bez imena, radi i nakon formatiranja). Student vidi zašto alat nudi nivoe i kada koji ima smisla.</li>
+<li><strong>"Fotografija" sa šumom</strong>: mala ili jako kompresibilna datoteka bi bila zapisana unutar MFT zapisa (<em>resident</em>) i nestala bi pri formatiranju; šum je ponaša kao prava fotografija.</li>
+<li><strong>Dokaz umjesto listinga</strong>: OK se ispisuje tek kad se sadržaj poklopi s originalom.</li>
+</ul>
+</section>
+
+<section>
+<div class="kicker">Vježba 4 · Primjer 2 · v4/p2</div>
+<h2>Udaljeni pristup računaru i port forwarding</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v4-p2          # ko na ovom računaru sluša na 22 (SSH) i 3389 (RDP), postavke (samo čita)
+make v4-p2-lab      # pristup iz LAN-a, port forwarding, promjena porta, ograničenje izvora (sudo)
+make v4-p2-clean</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Korisnik treba pristupiti računaru u firmi iz LAN-a i od kuće. Računar ima privatnu adresu iza rutera s NAT-om. Prezentacija: Enable Remote Desktop, port forwarding 3389 na IP adresu klijenta u LAN-u (NAT translation) i promjena podrazumijevanog porta radi sigurnosti.</p>
+<p><strong>Zahtjevi.</strong></p>
+<ul>
+<li>stvaran ruter s NAT-om između interneta i LAN-a,</li>
+<li>siguran način prijave od prvog koraka (ključ, ne lozinka),</li>
+<li>vidljivo šta tačno ruter radi s vezom i šta server vidi,</li>
+<li>bez diranja SSH servera i <code>/etc/ssh</code> računara.</li>
+</ul>
+<p><strong>Arhitektura.</strong> Četiri namespace-a: računar sa SSH serverom i kolega u LAN-u (bridge na ruteru), ruter (NAT, port forwarding u nftables) i laptop "kod kuće" s dvije javne adrese (poznata i nepoznata).</p>
+<pre class="topo">[sima-v4-pc]  192.168.1.2 (sshd) --+
+                                    +-- br0 [sima-v4-rtr] 192.168.1.1 | 203.0.113.1 --- [sima-v4-vani] 203.0.113.50 (laptop)
+[sima-v4-lan] 192.168.1.3         --+         NAT, port forwarding                                    203.0.113.66 (nepoznat)</pre>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v4/p2/udaljeni.sh | sshd_pokreni() { | =} | Isječak 73 · SSH server s vlastitom konfiguracijom-->
+<p>Server se pokreće u namespace-u računara s datotekom iz <code>/run/sima-v4p2</code>: vlastiti host ključ, PID datoteka i lista dozvoljenih ključeva. <code>PasswordAuthentication no</code> isključuje lozinke; <code>UsePAM no</code> i <code>StrictModes no</code> su potrebni jer ključevi nisu u home direktoriju korisnika.</p>
+<!--KOD v4/p2/udaljeni.sh | ip netns exec sima-v4-rtr nft -f - <<NFT | NFT | Isječak 74 · ruter: izlaz LAN-a na internet (source NAT)-->
+<!--KOD v4/p2/udaljeni.sh | korak "4. Port forwarding | spoji sima-v4-vani -p 3389 | Isječak 75 · port forwarding = destination NAT-->
+<div class="out"><div class="hd">izlaz make v4-p2-lab: korak 4</div><pre>[vani]$ ssh -p 3389 root@203.0.113.1
+   spojen na udaljeni računar: eth0@if3 UP 192.168.1.2/24
+   veza vidi klijenta kao: 203.0.113.50
+   OK   udaljeni pristup radi</pre></div>
+<p>Pravilo u lancu <code>prerouting</code> mijenja odredište paketa prije rutiranja; odgovore nazad prevodi conntrack, pa drugo pravilo nije potrebno. Server vidi pravu adresu klijenta: DNAT mijenja samo odredište.</p>
+<!--KOD v4/p2/udaljeni.sh | korak "6. Firewall | port sima-v4-vani $WAN 50389 203.0.113.66 | Isječak 76 · prosljeđivanje samo s poznate adrese-->
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>SSH umjesto RDP-a</strong>: na Linux serveru administracija je SSH; grafički pristup (xrdp) koristi RDP i istu mrežnu logiku, pa se pouka (port, NAT, forwarding) prenosi direktno.</li>
+<li><strong>Ruter je centralni dio laba</strong>: "ne mogu od kuće" je problem NAT-a, ne servisa. Koraci 3 i 4 to razdvajaju.</li>
+<li><strong>Promjena porta je prikazana pošteno</strong>: skeniranje pokazuje da manje automatskih napada nije isto što i zaštita. Zaštitu daju ključ, ograničenje izvora i, najbolje, VPN.</li>
+<li><strong>Dvije adrese istog laptopa</strong> (<code>ssh -b</code>, <code>nc -s</code>) umjesto još jednog namespace-a: isti efekat, manje infrastrukture.</li>
+</ul>
+</section>
+
+<section>
+<div class="kicker">Vježba 4 · Primjer 3 · v4/p3</div>
+<h2>Lični firewall, blokiranje web stranica i prisluškivanje</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v4-p3          # pravila firewalla, otvoreni portovi, /etc/hosts (samo čita)
+make v4-p3-lab      # profil, inbound/outbound pravila, hosts, ruter, tcpdump (sudo)
+make v4-p3-clean</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Računar treba zaštititi od neželjenih dolaznih veza, a korisnicima blokirati izabrane stranice: na jednom računaru i za cijelu LAN mrežu. Uz to treba pokazati zašto je nekriptovan saobraćaj na javnoj WiFi mreži opasan (prezentacija: Wireshark, VPN).</p>
+<p><strong>Zahtjevi.</strong></p>
+<ul>
+<li>profil kao u Windows Defender Firewallu (dolazno blokirano, odlazno dozvoljeno),</li>
+<li>pravila po portu, adresi i programu, s opsegom (Scope),</li>
+<li>sva tri načina blokiranja s prezentacije i šta svaki NE blokira,</li>
+<li>bez slanja ičega na pravi internet i bez diranja firewalla računara.</li>
+</ul>
+<p><strong>Arhitektura.</strong> nftables na računaru (lični firewall), <code>/etc/hosts</code> računara, DNS (dnsmasq) i firewall rutera, "internet" s tri web stranice na HTTP i HTTPS (<code>web_server.py</code>) i <code>tcpdump</code> na ruteru.</p>
+<pre class="topo">[sima-v4-pc]     192.168.1.2  lični firewall, web :8080 --+
+                                                           +-- br0 [sima-v4-rtr] --- [sima-v4-net] klix.lab 198.51.100.10
+[sima-v4-kolega] 192.168.1.3                             --+     DNS, NAT, firewall               x.lab 104.244.42.129
+                                                                                                   www.facebook.lab 157.240.0.35</pre>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v4/p3/licni-firewall.nft | table inet sima_licni { | =} | Isječak 77 · profil ličnog firewalla-->
+<p><code>policy drop</code> na ulazu odgovara "Inbound connections that do not match a rule are blocked". Prvo pravilo (<code>ct state established,related accept</code>) propušta odgovore na veze koje je računar sam otvorio; bez njega ni surfanje ne bi radilo.</p>
+<!--KOD v4/p3/firewall.sh | korak "3. Inbound rule | ping1 sima-v4-pc $X | Isječak 78 · inbound (Port, Scope) i outbound (Custom, Block) pravila-->
+<p>Koraci čarobnjaka New Rule se direktno vide u pravilu: <code>tcp dport 8080</code> (Rule Type: Port), <code>ip saddr 192.168.1.0/24</code> (Scope), <code>accept</code>/<code>drop</code> (Action), <code>comment</code> (Name). Pravilo po programu na Linuxu bira korisnika (<code>meta skuid</code>) ili systemd servis (<code>socket cgroupv2</code>).</p>
+<!--KOD v4/p3/firewall.sh | korak "6. Blokiranje stranice | kmd sima-v4-rtr nft add rule inet ruter | Isječak 79 · hosts na računaru i DNS + firewall na ruteru-->
+<!--KOD v4/p3/firewall.sh | zona() { | =} | Isječak 80 · DNS zapisi rutera i blokiranje bez restarta-->
+<p><code>ip netns exec</code> montira <code>/etc/netns/&lt;ime&gt;/hosts</code> preko <code>/etc/hosts</code>, pa svaki "računar" ima svoju hosts datoteku. DNS rutera čita zapise iz datoteke; blokiranje je promjena adrese u <code>0.0.0.0</code> i <code>kill -HUP</code>.</p>
+<!--KOD v4/p3/firewall.sh | korak "8. Prisluškivanje | grep -aq 'Sifra2026' | Isječak 81 · lozinka u HTTP-u i HTTPS-u-->
+<div class="out"><div class="hd">izlaz make v4-p3-lab: korak 8</div><pre>$ tcpdump -i br0 -A 'tcp port 80 or tcp port 443' | grep lozinka
+   uhvaćeno: korisnik=ana&amp;lozinka=Tajna2026
+   OK   HTTPS: lozinka (Sifra2026) nije vidljiva, saobraćaj je kriptovan</pre></div>
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>Profil kao datoteka, pravila jedno po jedno</strong>: profil se pregleda i verzionira, a svako dodano pravilo se odmah testira, kao korak čarobnjaka.</li>
+<li><strong>Svaka blokada se provjerava i "zaobilazno"</strong> (drugi računar, IP umjesto imena): hosts blokira samo ime na jednom računaru, ruter blokira sve u LAN-u. To je razlika koju prezentacija nabraja (preglednik, hosts, ruter).</li>
+<li><strong>Imena i adrese liče na prave, ali su lokalne</strong> (<code>.lab</code> domene): primjer je prepoznatljiv, a ništa ne izlazi na internet.</li>
+<li><strong>Prisluškivanje na ruteru</strong>: na javnoj WiFi mreži baš uređaj na putu vidi saobraćaj. HTTPS štiti jednu stranicu, VPN cijeli saobraćaj računara.</li>
+</ul>
+</section>

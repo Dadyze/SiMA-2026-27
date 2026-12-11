@@ -1,0 +1,42 @@
+#cloud-config
+# v5/p2: automatska (unattended) instalacija Ubuntu Server 24.04 LTS, bez GUI-a.
+# Windows ekvivalent: autounattend.xml (Windows System Image Manager) uz instalacijski medij.
+# Upotreba: datoteka se ponudi instalateru (npr. kao user-data na drugom USB-u s oznakom CIDATA, ili preko mreže);
+# instalacija tada prolazi bez ijednog pitanja. Provjera bez instalacije: make v5-p2
+# Lozinka: Sima.2026! (hash: openssl passwd -6). Na pravom serveru: vlastita lozinka i, bolje, samo SSH ključ.
+autoinstall:
+  version: 1
+  locale: bs_BA.UTF-8
+  keyboard:
+    layout: ba
+  timezone: Europe/Sarajevo
+  source:
+    id: ubuntu-server-minimal        # kao Server Core: minimalna instalacija, bez GUI-a
+  identity:
+    hostname: srv1
+    realname: Administrator
+    username: admin
+    password: "$6$SiMA2026$3INMACkVcCuh6nia3farHEheDi3z2AfmXhO9x5WSCOa6p9bTOgyQks9blF/hJLYmfI6gf1ZVg8WRfBWBJhiRQ0"
+  ssh:
+    install-server: true             # udaljeno upravljanje (v4-p2)
+    allow-pw: false
+    authorized-keys: []            # dodati svoj javni ključ: cat ~/.ssh/id_ed25519.pub
+  network:
+    version: 2
+    ethernets:
+      enp1s0:
+        addresses: [10.50.0.10/24]   # server ima statičku adresu (v1-p1)
+        routes:
+          - to: default
+            via: 10.50.0.1
+        nameservers:
+          addresses: [10.50.0.10, 1.1.1.1]
+          search: [sima.lab]
+  storage:
+    layout:
+      name: lvm                      # LVM: particije se kasnije mogu proširiti bez reinstalacije
+  packages:
+    - chrony                         # tačno vrijeme (bitno za Kerberos/AD, v5-p4)
+    - unattended-upgrades            # automatska sigurnosna ažuriranja (v3-p1)
+  updates: security
+  shutdown: reboot

@@ -13,6 +13,8 @@ KVAR ?=
 # v1-p2: vlastiti zadatak segmentiranja, npr. make v1-p2 MREZA=10.10.0.0/23 SEG="uprava:120 proizvodnja:200"
 MREZA ?= 192.168.0.0/24
 SEG ?= segment_1:100 segment_2:50
+# v5-p1: vlastite težine kriterija, npr. make v5-p1 TEZINE="cijena=5,aplikacije=1"
+TEZINE ?=
 
 banner = printf '\n\033[1;36m== %s\033[0m\n' '$(1)'
 # provjera alata prije izvršavanja: jasna poruka umjesto kriptične greške
@@ -32,7 +34,10 @@ desc = awk '/^```/ {k=!k; next} k {print "    " $$0; next} {gsub(/\*\*/, "")} /^
   v2-p3 v2-p3-lab v2-p3-clean v2-p4 v2-p4-lab v2-p4-clean v2-p5 v2-p5-lab v2-p5-clean \
   v2-p6 v2-p6-up v2-p6-status v2-p6-clean v2-clean \
   v3-p1 v3-p1-apply v3-p1-clean v3-p2 v3-p2-apply v3-p2-clean v3-p3 v3-p3-lab v3-p3-clean \
-  v3-p4 v3-p4-lab v3-p4-clean v3-p5 v3-p5-lab v3-p5-clean v3-clean
+  v3-p4 v3-p4-lab v3-p4-clean v3-p5 v3-p5-lab v3-p5-clean v3-clean \
+  v4-p1-desc v4-p2-desc v4-p3-desc v5-p1-desc v5-p2-desc v5-p3-desc v5-p4-desc \
+  v4-p1 v4-p1-lab v4-p1-clean v4-p2 v4-p2-lab v4-p2-clean v4-p3 v4-p3-lab v4-p3-clean v4-clean \
+  v5-p1 v5-p2 v5-p3 v5-p4 v5-p4-lab v5-p4-clean v5-clean
 
 ##@ Pomoć
 help: ## ovaj popis
@@ -44,7 +49,7 @@ setup: ## instalira sve alate (00-setup.sh)
 > ./00-setup.sh
 
 check: ## provjera da li su alati instalirani
-> @for t in git make python3 ip bridge ping traceroute dig dnsmasq dhcpcd nft lpadmin mdadm mkfs.btrfs sfdisk mkfs.vfat e4defrag clamscan iostat virsh virt-install qemu-img; do \
+> @for t in git make python3 ip bridge ping traceroute dig dnsmasq dhcpcd nft lpadmin mdadm mkfs.btrfs sfdisk mkfs.vfat e4defrag clamscan iostat virsh virt-install qemu-img ntfs-3g ntfsundelete photorec sshd nc tcpdump openssl samba samba-tool kinit smbclient; do \
 >   if command -v $$t >/dev/null || PATH="$$PATH:/usr/sbin:/sbin" command -v $$t >/dev/null; then printf '  \033[32mok\033[0m     %s\n' $$t; else printf '  \033[33mnema\033[0m   %s\n' $$t; fi; done
 
 run: ## make run EX=v1-p1 (isto što i make v1-p1)
@@ -225,10 +230,77 @@ v3-p5-clean: ## uklanja demo servis i procese vježbe v3-p5
 
 v3-clean: v3-p1-clean v3-p2-clean v3-p3-clean v3-p4-clean v3-p5-clean ## čisti cijelu vježbu 3
 
+##@ Vježba 4 (V10): oporavak podataka, udaljeni pristup, lični firewall (-lab traži sudo)
+v4-p1: ## oporavak podataka: diskovi, datotečni sistemi i alati (ntfsundelete, photorec), samo čita
+> bash v4/p1/oporavak.sh pregled
+v4-p1-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v4/p1)
+v4-p1-lab: ## [lab] NTFS disk: brisanje, kopija diska, Level 2 (ntfsundelete), brzi format, Level 4 (photorec)
+> @$(call need,ntfsundelete)
+> @$(call need,photorec)
+> $(SUDO) bash v4/p1/oporavak.sh vjezba
+v4-p1-clean: ## briše disk vježbe v4-p1
+> -sudo bash v4/p1/oporavak.sh down
+
+v4-p2: ## udaljeni pristup (Remote Desktop / SSH): ko sluša na 22 i 3389, postavke, samo čita
+> bash v4/p2/udaljeni.sh pregled
+v4-p2-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v4/p2)
+v4-p2-lab: ## [lab] SSH iz LAN-a, port forwarding 3389 na ruteru (NAT), promjena porta, ograničenje izvora
+> @$(call need,sshd)
+> @$(call need,nft)
+> $(SUDO) bash v4/p2/udaljeni.sh vjezba
+v4-p2-clean: ## briše lab v4-p2
+> -sudo bash v4/p2/udaljeni.sh down
+
+v4-p3: ## firewall i hosts ovog računara (nftables, ufw, /etc/hosts), samo čita
+> bash v4/p3/firewall.sh pregled
+v4-p3-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v4/p3)
+v4-p3-lab: ## [lab] profil, inbound/outbound pravila, blokiranje stranica (hosts, ruter), prisluškivanje (tcpdump)
+> @$(call need,nft)
+> @$(call need,tcpdump)
+> $(SUDO) bash v4/p3/firewall.sh vjezba
+v4-p3-clean: ## briše lab v4-p3
+> -sudo bash v4/p3/firewall.sh down
+
+v4-clean: v4-p1-clean v4-p2-clean v4-p3-clean ## čisti cijelu vježbu 4
+
+##@ Vježba 5 (V11): serverski OS, instalacija, upravljanje, Active Directory (-lab traži sudo)
+v5-p1: ## izbor serverskog OS-a: matrica odlučivanja po kriterijima s vježbi; TEZINE="cijena=5,..."
+> python3 v5/p1/izbor_os.py $(if $(TEZINE),--tezine "$(TEZINE)")
+v5-p1-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v5/p1)
+
+v5-p2: ## instalacija: minimalni zahtjevi (WS2016, Ubuntu Server) + provjera autoinstall.yaml, ništa se ne instalira
+> bash v5/p2/instalacija.sh pregled
+> bash v5/p2/instalacija.sh provjera
+v5-p2-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v5/p2)
+
+v5-p3: ## upravljanje serverom: "Server Manager" u naredbama + tabela Windows alat -> Linux, samo čita
+> bash v5/p3/upravljanje.sh pregled
+> bash v5/p3/upravljanje.sh alati
+v5-p3-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v5/p3)
+
+v5-p4: ## Active Directory: potrebni paketi, portovi, vrijeme, shema laba, samo čita
+> bash v5/p4/ad.sh pregled
+v5-p4-desc: ## opis: postavka, problem, pristup rješavanju, arhitektonske/dizajnerske/implementacijske odluke
+> @$(call desc,v5/p4)
+v5-p4-lab: ## [lab] kontroler domene (Samba AD) + DNS + DHCP, OU/grupe/korisnici, prijava na domenu (Kerberos)
+> @$(call need,samba-tool)
+> @$(call need,kinit)
+> $(SUDO) bash v5/p4/ad.sh vjezba
+v5-p4-clean: ## gasi kontroler domene i briše domenu vježbe v5-p4
+> -sudo bash v5/p4/ad.sh down
+
+v5-clean: v5-p4-clean ## čisti cijelu vježbu 5
+
 ##@ Skupno
-all: check v1-p1 v1-p1-netplan v1-p2 v1-p3 v1-p4 v1-p5 v2-p1 v2-p2 v2-p3 v2-p4 v2-p5 v2-p6 v3-p1 v3-p2 v3-p3 v3-p4 v3-p5 ## svi osnovni ciljevi redom (ne mijenjaju sistem, osim datoteka v3-p2 u /var/tmp)
+all: check v1-p1 v1-p1-netplan v1-p2 v1-p3 v1-p4 v1-p5 v2-p1 v2-p2 v2-p3 v2-p4 v2-p5 v2-p6 v3-p1 v3-p2 v3-p3 v3-p4 v3-p5 v4-p1 v4-p2 v4-p3 v5-p1 v5-p2 v5-p3 v5-p4 ## svi osnovni ciljevi redom (ne mijenjaju sistem, osim datoteka v3-p2 u /var/tmp)
 > @$(call banner,SVI PRIMJERI ZAVRSENI)
 lab-all: ## svi -lab ciljevi redom, svaki se odmah čisti (sudo; bez v2-p6-up, v3-p1-apply, v3-p2-apply)
-> @for t in v1-p1 v1-p3 v1-p4 v1-p5 v2-p1 v2-p3 v2-p4 v2-p5 v3-p3 v3-p4 v3-p5; do \
+> @for t in v1-p1 v1-p3 v1-p4 v1-p5 v2-p1 v2-p3 v2-p4 v2-p5 v3-p3 v3-p4 v3-p5 v4-p1 v4-p2 v4-p3 v5-p4; do \
 >   $(MAKE) --no-print-directory $$t-lab || echo "!! $$t-lab nije uspio"; $(MAKE) --no-print-directory $$t-clean >/dev/null 2>&1 || true; done
-clean-all: v1-clean v2-clean v3-clean ## čišćenje svih primjera
+clean-all: v1-clean v2-clean v3-clean v4-clean v5-clean ## čišćenje svih primjera

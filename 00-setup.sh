@@ -28,7 +28,7 @@ IN_WSL=0; grep -qi microsoft /proc/version 2>/dev/null && IN_WSL=1
 HAS_SYSTEMD=0; [ "$(ps -p 1 -o comm= 2>/dev/null || true)" = "systemd" ] && HAS_SYSTEMD=1
 NEED_RELOGIN=0
 
-step "1/8 Provjera okruženja"
+step "1/9 Provjera okruženja"
 ok "$(. /etc/os-release && echo "$PRETTY_NAME")"
 if [ "$IN_WSL" = 1 ]; then
   ok "WSL2 detektovan"
@@ -41,32 +41,32 @@ if [ "$IN_WSL" = 1 ]; then
   fi
 fi
 
-step "2/8 Osnovni paketi (git, make, python3)"
+step "2/9 Osnovni paketi (git, make, python3)"
 sudo apt-get update -y -q
 apt_i git make curl wget ca-certificates python3 python3-yaml openssh-client
 ok "git, make, curl, python3"
 
-step "3/8 Mreža (vježbe 1 i 2): iproute2, ping, traceroute, dig, dnsmasq, DHCP klijent, nftables"
+step "3/9 Mreža (vježbe 1 i 2): iproute2, ping, traceroute, dig, dnsmasq, DHCP klijent, nftables"
 # dnsmasq-base: samo program (bez sistemskog servisa koji bi zauzeo port 53); servisi se pokreću samo u labu
 apt_i iproute2 iputils-ping iputils-tracepath traceroute bind9-dnsutils dnsmasq-base nftables netcat-openbsd curl
 apt_i dhcpcd-base || apt_i dhcpcd5 || warn "DHCP klijent dhcpcd nije instaliran (v1-p1-lab ga traži)"
 have netplan || apt_i netplan.io || warn "netplan nije instaliran (v1-p1-netplan tada provjerava samo YAML)"
 ok "iproute2, ping, traceroute, dig, dnsmasq, dhcpcd, nftables"
 
-step "4/8 Štampa (v2-p3): CUPS"
+step "4/9 Štampa (v2-p3): CUPS"
 apt_i cups cups-client cups-bsd
 if [ "$HAS_SYSTEMD" = 1 ]; then sudo systemctl enable --now cups >/dev/null 2>&1 || true; fi
 # korisnik u grupi lpadmin smije upravljati štampačima bez sudo
 case " $(id -nG "$USER") " in *" lpadmin "*) ;; *) sudo usermod -aG lpadmin "$USER"; NEED_RELOGIN=1 ;; esac
 ok "cups"
 
-step "5/8 Diskovi (v2-p4, v2-p5, v3-p3, v3-p4): mdadm, btrfs, particije, FAT, ext4"
+step "5/9 Diskovi (v2-p4, v2-p5, v3-p3, v3-p4): mdadm, btrfs, particije, FAT, ext4"
 # mdadm bez preporučenih paketa (inače povlači mail server)
 apt_i --no-install-recommends mdadm
 apt_i btrfs-progs fdisk parted dosfstools e2fsprogs util-linux
 ok "mdadm, btrfs-progs, fdisk/sfdisk, dosfstools, e2fsprogs"
 
-step "6/8 Održavanje OS-a (vježba 3): unattended-upgrades, ClamAV, sysstat"
+step "6/9 Održavanje OS-a (vježba 3): unattended-upgrades, ClamAV, sysstat"
 apt_i unattended-upgrades sysstat procps
 if [ "$SKIP_CLAMAV" = 1 ]; then warn "ClamAV preskočen (SKIP_CLAMAV=1)"
 else
@@ -75,7 +75,21 @@ else
 fi
 ok "unattended-upgrades, sysstat (iostat)"
 
-step "7/8 Virtuelne mašine (v2-p6): KVM, libvirt, virt-install"
+step "7/9 Vježbe 4 i 5: oporavak podataka, SSH, tcpdump, Samba AD (kontroler domene), Kerberos"
+# servisi koje paketi sami pokreću (ssh, smbd, nmbd, samba-ad-dc) gase se ako ih skripta tek instalira:
+# labovi pokreću vlastite servere u namespace-ovima, a računar ne treba otvarati portove 22/445
+novi_servisi=""
+dpkg -s openssh-server >/dev/null 2>&1 || novi_servisi="$novi_servisi ssh.socket ssh"
+dpkg -s samba >/dev/null 2>&1 || novi_servisi="$novi_servisi smbd nmbd samba-ad-dc winbind"
+apt_i ntfs-3g testdisk tcpdump openssl openssh-server
+apt_i samba samba-ad-dc krb5-user smbclient winbind
+if [ "$HAS_SYSTEMD" = 1 ] && [ -n "$novi_servisi" ]; then
+  sudo systemctl disable --now $novi_servisi >/dev/null 2>&1 || true
+  ok "isključeni servisi koje su paketi pokrenuli:$novi_servisi"
+fi
+ok "ntfs-3g, ntfsundelete, photorec, tcpdump, sshd, samba, samba-tool, kinit, smbclient"
+
+step "8/9 Virtuelne mašine (v2-p6): KVM, libvirt, virt-install"
 if [ "$SKIP_LIBVIRT" = 1 ]; then
   warn "preskočeno (SKIP_LIBVIRT=1)"
 else
@@ -102,8 +116,8 @@ fi
 if [ -f "$HOME/.ssh/id_ed25519.pub" ]; then ok "SSH ključ ~/.ssh/id_ed25519 postoji"
 else mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" && ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/id_ed25519" -C "$USER@sima" && ok "napravljen ~/.ssh/id_ed25519"; fi
 
-step "8/8 Provjera"
-for t in git make python3 ip bridge ping traceroute dig dnsmasq dhcpcd nft lpadmin mdadm mkfs.btrfs sfdisk mkfs.vfat e4defrag clamscan iostat virsh virt-install qemu-img; do
+step "9/9 Provjera"
+for t in git make python3 ip bridge ping traceroute dig dnsmasq dhcpcd nft lpadmin mdadm mkfs.btrfs sfdisk mkfs.vfat e4defrag clamscan iostat virsh virt-install qemu-img ntfs-3g ntfsundelete photorec sshd nc tcpdump openssl samba samba-tool kinit smbclient; do
   if have "$t"; then ok "$t"; else warn "$t nije instaliran"; fi
 done
 # jezgra: mogućnosti koje koriste labovi (WSL2 jezgra nema uvijek sve)

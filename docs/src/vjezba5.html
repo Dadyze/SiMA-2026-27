@@ -1,0 +1,130 @@
+<div class="dio">
+<div class="kicker">Vježba 5 · prezentacija V11</div>
+<h1>Serverski operativni sistem i Active Directory</h1>
+<p class="lead">Izbor serverskog OS-a po kriterijima (<code>v5/p1</code>), instalacija: zahtjevi i automatska instalacija (<code>v5/p2</code>), upravljanje serverom bez GUI-a (<code>v5/p3</code>) te kontroler domene s DNS i DHCP rolom, korisnicima i prijavom na domenu (<code>v5/p4</code>). Prezentacija radi s Windows Serverom 2016; ovdje su isti koraci na Linuxu.</p>
+</div>
+
+<section>
+<div class="kicker">Vježba 5 · Primjer 1 · v5/p1</div>
+<h2>Izbor odgovarajućeg serverskog OS-a</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v5-p1                                   # matrica odlučivanja za tri scenarija
+make v5-p1 TEZINE="cijena=5,aplikacije=1"    # vlastite težine kriterija</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Prezentacija daje osam kriterija izbora: potrebe radnog okruženja, postojeća infrastruktura, kompatibilnost s poslovnim aplikacijama, minimalni sistemski zahtjevi, podrška i održavanje, stabilnost i iskustva drugih korisnika, cijena i način licenciranja. Treba pokazati kako se po njima izbor obrazlaže, umjesto da se bira po navici.</p>
+<p><strong>Zahtjevi.</strong> Isti kriteriji kao na slajdu; različiti naručioci moraju moći dobiti različit rezultat; ocjene moraju biti obrazložene.</p>
+<p><strong>Arhitektura.</strong> Matrica odlučivanja (težinski zbir): kandidat dobija ocjenu 1-5 po kriteriju, kriterij težinu 0-5 po scenariju, rezultat je težinski prosjek. Pet kandidata (Windows Server 2016 Standard i Datacenter, Ubuntu Server 24.04 LTS, Debian 12, RHEL 9) i tri scenarija (ured s Windows računarima, web startup, banka).</p>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v5/p1/izbor_os.py | SCENARIJI = { | okruzenje={"Windows": (5, 5) | Isječak 82 · scenarij: težine i okruženje-->
+<!--KOD v5/p1/izbor_os.py | def matrica( | return rez | Isječak 83 · matrica i težinski prosjek-->
+<div class="out"><div class="hd">izlaz make v5-p1: scenarij windows-ured (rang)</div><pre>   1. Windows Server 2016 Standard     4.03
+   2. Windows Server 2016 Datacenter   4.00
+   3. Ubuntu Server 24.04 LTS          3.57
+   4. Debian 12                        3.57
+   5. Red Hat Enterprise Linux 9       3.50</pre></div>
+<p>U scenariju web startup isti program stavlja Debian i Ubuntu na vrh (4.61 i 4.58), a Windows Server na dno: mijenjaju se samo težine i okruženje, ne ocjene OS-a.</p>
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>Ocjena OS-a i važnost kriterija su odvojene</strong>: ocjena opisuje proizvod, težina naručioca. Zato isti OS nije najbolji za sve, i to je glavna pouka.</li>
+<li><strong>Potrebe i infrastruktura zavise od scenarija</strong>: ured s 40 Windows računara i domenom ima drugačiju polaznu tačku od startupa na Linuxu.</li>
+<li><strong>Ocjene su označene kao primjer</strong>, s obrazloženjem: predmet vježbe je metoda, a stvarne ocjene se obrazlažu izvorima i testovima.</li>
+</ul>
+</section>
+
+<section>
+<div class="kicker">Vježba 5 · Primjer 2 · v5/p2</div>
+<h2>Instalacija serverskog OS-a: zahtjevi i automatska instalacija</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v5-p2          # ovaj računar u odnosu na minimalne zahtjeve + provjera autoinstall.yaml (samo čita)</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Prije instalacije treba provjeriti hardver i izabrati način instalacije (Windows Setup: Standard ili Datacenter, Server Core ili Desktop Experience). Instalacija više servera treba biti ponovljiva.</p>
+<p><strong>Zahtjevi.</strong> Provjera bez instalacije i bez root-a; zahtjevi oba OS-a na isti način; datoteka za automatsku instalaciju koja se može provjeriti prije upotrebe.</p>
+<p><strong>Arhitektura.</strong> Zahtjevi iz dokumentacije proizvođača: Windows Server 2016 (1.4 GHz 64-bit, 512 MB RAM za Server Core i 2 GB za Desktop Experience, 32 GB diska) i Ubuntu Server 24.04 (1.5 GB RAM i 5 GB diska za ISO instalaciju, preporuka 3 GB i 25 GB). Automatska instalacija je <code>autoinstall.yaml</code> (Windows: <code>autounattend.xml</code>).</p>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v5/p2/instalacija.sh | zahtjev() { | =} | Isječak 84 · poređenje "ima / treba"-->
+<!--KOD v5/p2/autoinstall.yaml | autoinstall: | shutdown: reboot | Isječak 85 · instalacija bez ijednog pitanja-->
+<p>Datoteka povezuje ranije vježbe: statička adresa servera (v1-p1), SSH bez lozinke (v4-p2), automatska sigurnosna ažuriranja (v3-p1), <code>chrony</code> za tačno vrijeme koje traži Kerberos (v5-p4). Lozinka je SHA-512 hash (<code>openssl passwd -6</code>).</p>
+<!--KOD v5/p2/instalacija.sh | sve = all([ | sys.exit(0 if sve |  Isječak 86 · provjera datoteke prije upotrebe-->
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>Server bez GUI-a</strong> (<code>ubuntu-server-minimal</code>, kao Server Core, koji Windows Setup i preporučuje): manje paketa, ažuriranja i površine za napad.</li>
+<li><strong>Instalacija kao datoteka</strong>: server se instalira isto svaki put, a datoteka se pregleda i verzionira kao kod.</li>
+<li><strong>Provjera odbija lozinku kao običan tekst</strong>: greška koja se u praksi često desi u ovakvim datotekama.</li>
+<li><strong>Stvarna probna instalacija je u VM-u</strong> (<code>v2-p6</code>), a ovaj primjer ostaje brz i bez rizika.</li>
+</ul>
+</section>
+
+<section>
+<div class="kicker">Vježba 5 · Primjer 3 · v5/p3</div>
+<h2>Upravljanje serverom bez grafičkog sučelja</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v5-p3          # "Server Manager" u naredbama + tabela Windows alat -> Linux (samo čita)</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Start meni Windows Servera 2016 nudi Server Manager, PowerShell, Task Manager, Event Viewer, Control Panel i Administrative Tools. Linux server obično nema GUI: treba znati gdje je ista informacija i kojom naredbom se radi isti posao.</p>
+<p><strong>Arhitektura.</strong> Standardni alati (<code>hostnamectl</code>, <code>systemctl</code>, <code>journalctl</code>, <code>ss</code>, <code>free</code>, <code>who</code>), poredani kao kontrolna tabla Server Managera, i tabela koja upućuje na primjere u repozitoriju.</p>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v5/p3/upravljanje.sh | korak "2. Role i servisi | journalctl -p err -b | Isječak 87 · role, servisi u grešci, portovi, Event Viewer-->
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>Samo čitanje</strong>: upravljanje počinje gledanjem stanja; promjene su u primjerima na koje tabela upućuje.</li>
+<li><strong>Naredbe rade i udaljeno</strong>: ista naredba lokalno i preko SSH-a (v4-p2) je udaljeno upravljanje bez dodatnog alata.</li>
+<li><strong>Rad i bez systemd-a</strong>: na WSL-u bez systemd-a dio sa servisima ispisuje poruku umjesto greške.</li>
+</ul>
+</section>
+
+<section>
+<div class="kicker">Vježba 5 · Primjer 4 · v5/p4</div>
+<h2>Active Directory, DNS i DHCP role: kontroler domene</h2>
+<div class="code"><div class="hd"><span>bash</span><span>pokretanje</span></div><pre>make v5-p4          # potrebni paketi, portovi, vrijeme (samo čita)
+make v5-p4-lab      # promocija u kontroler domene, DHCP, DNS, korisnici, prijava na domenu (sudo)
+make v5-p4-clean</pre></div>
+
+<h3><span class="tag a">Arhitektonske</span>Šta želimo uraditi</h3>
+<p><strong>Problem.</strong> Firma želi korisnike, grupe i pravila lozinki na jednom mjestu, prijavu istim nalogom na bilo kojem računaru i automatsku mrežnu konfiguraciju klijenata. Na slajdu su u čarobnjaku Add Roles and Features označene tri role: Active Directory Domain Services, DHCP Server i DNS Server.</p>
+<p><strong>Zahtjevi.</strong></p>
+<ul>
+<li>pravi kontroler domene (LDAP, Kerberos, DNS, SMB), ne simulacija,</li>
+<li>klijent bez ikakve postavke domene osim onoga što dobije iz DHCP-a i DNS-a,</li>
+<li>vidljiva centralna kontrola: pogrešna lozinka i onemogućen nalog se odbijaju,</li>
+<li><code>/etc/samba</code>, <code>/etc/krb5.conf</code> i mreža računara se ne diraju.</li>
+</ul>
+<p><strong>Arhitektura.</strong> Samba kao AD kontroler domene s ugrađenim DNS serverom i dnsmasq kao DHCP server, na serveru <code>dc1</code>; klijent u drugom namespace-u. Baza domene je u <code>/var/tmp/sima-v5p4</code>.</p>
+<pre class="topo">[sima-v5-dc] dc1.sima.lab 10.50.0.10/24 ---- kabl (veth) ---- eth0 [sima-v5-klijent] adresa iz DHCP-a
+  AD DS (LDAP 389, Kerberos 88, SMB 445), DNS (53), DHCP (67)          domena SIMA.LAB</pre>
+
+<h3><span class="tag i">Implementacijske</span>Kako je napravljeno</h3>
+<!--KOD v5/p4/ad.sh | korak "2. Promote | grep -E 'Server Role | Isječak 88 · promocija u kontroler domene-->
+<p><code>--targetdir</code> drži cijelu domenu u jednom direktoriju, a <code>--option</code> vrijednosti ulaze u njen <code>smb.conf</code>: PID i dnevnici u direktoriju vježbe, servis sluša samo na sučeljima namespace-a. Čarobnjak Windowsa pita isto: ime domene, NetBIOS ime, lozinku administratora.</p>
+<!--KOD v5/p4/ad.sh | korak "4. DHCP role | "${dns:-$DC}" | Isječak 89 · DHCP: adresa i DNS kontrolera domene-->
+<p><code>dnsmasq --port=0</code> je samo DHCP server (port 53 drži Samba). DHCP klijent radi u privremenom mount namespace-u s tmpfs-om, kao u v1-p1, a <code>dhcpcd -U</code> ispisuje dobijene opcije iz kojih se piše <code>resolv.conf</code> klijenta.</p>
+<!--KOD v5/p4/ad.sh | korak "6. Active Directory | st user show ana | Isječak 90 · OU, grupa, korisnici (ADUC)-->
+<div class="out"><div class="hd">izlaz make v5-p4-lab: korak 5 i 6</div><pre>[v5-klijent]$ dig +short -t SRV _ldap._tcp.sima.lab
+0 100 389 dc1.sima.lab.
+[dc1]$ samba-tool user show ana --attributes=distinguishedName,memberOf,userPrincipalName
+dn: CN=Ana Anic,OU=Studenti,DC=sima,DC=lab
+userPrincipalName: ana@sima.lab
+memberOf: CN=SiMA-grupaA,CN=Users,DC=sima,DC=lab</pre></div>
+<!--KOD v5/p4/ad.sh | prijava() { | =} | Isječak 91 · prijava na domenu (Kerberos)-->
+<!--KOD v5/p4/ad.sh | korak "8. Centralno | st domain passwordsettings show | Isječak 92 · onemogućen nalog i pravila lozinki-->
+<div class="out"><div class="hd">izlaz make v5-p4-lab: korak 8</div><pre>[dc1]$ samba-tool user disable ana
+[klijent]$ kinit ana@SIMA.LAB
+   NE   prijava korisnika ana odbijena: kinit: Client's credentials have been revoked while getting initial credentials</pre></div>
+<p>Klijent koristi <code>krb5.conf</code> iz provizije (<code>KRB5_CONFIG</code>) u kojem je <code>dns_lookup_kdc = true</code>: KDC se pronalazi preko SRV zapisa, pa je DNS iz DHCP-a jedina "postavka domene" na klijentu.</p>
+
+<h3><span class="tag d">Dizajnerske</span>Zašto baš ovako</h3>
+<ul>
+<li><strong>Tri role na jednom serveru</strong>, kao na slajdu: DHCP daje klijentu DNS kontrolera, DNS nosi SRV zapise domene, a AD odgovara na prijavu. Lanac se vidi korak po korak.</li>
+<li><strong>Samba AD je pravi kontroler domene</strong>: isti protokoli kao Windows Server, pa se pravi Windows računar može učlaniti u ovakvu domenu.</li>
+<li><strong>Odbijanje se pokazuje namjerno</strong>: vrijednost domene je u tome što administrator na jednom mjestu odlučuje ko se može prijaviti.</li>
+<li><strong>Registracija klijenta u DNS-u se radi ručno</strong>, uz napomenu da Windows klijent to radi sam (dinamičko ažuriranje).</li>
+</ul>
+</section>
+
+<footer>Sistemska i mrežna administracija · I ciklus, 3. godina, V semestar · vježbe, grupa A · akademska 2026/27 · Vježbe 1 do 5 (V6, V7, V8, V10, V11)</footer>
+</body></html>
